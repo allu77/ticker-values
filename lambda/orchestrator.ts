@@ -33,78 +33,80 @@ const updateValue = async (
 
     const report = (op: 'REPLACE' | 'APPEND', row: number | null, v: TickerValue) => {
         const rowStr = row !== null ? `row ${row}` : 'append ';
-        console.log(`[DRY-RUN] ${config.ticker.padEnd(12)} ${op} ${rowStr.padEnd(8)}  value=${v.value}  date=${v.date.toISOString().slice(0, 10)}`);
+        console.log(`[DRY-RUN] ${config.ticker.padEnd(12)} ${op} ${rowStr.padEnd(8)}  value=${v.value}  date=${v.date.toLocaleDateString()}`);
     };
 
-    // Udate logic:
+    // Update logic:
     // 1) Keep beginning of the month values for each month
     // 2) Keep only the latest value in the current month
     // 3) If we don't have a beginning of the month quote (e.g. beginning of the month was during
     //    Stock Exhange closure), we roll over the latest value from the previous month to the 
     //    first day of the new month, and append the new value with actual date
 
+    if (value.date.getTime() < latestTickerValue.date.getTime()) {
+        logger.debug('New value older than latest value, skipping', { ticker: config.ticker });
+        return;
+    }
+
     if ((value.date.getFullYear() === latestTickerValue.date.getFullYear()) &&
         (value.date.getMonth() === latestTickerValue.date.getMonth()) &&
         (value.date.getDate() === latestTickerValue.date.getDate())) {
 
-        // Same date
-
         logger.debug('New value for the same date, replacing latest value', { ticker: config.ticker });
-        if (dryRun) { report('REPLACE', latestRow, value); return; }
-        googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, value);
+        dryRun ? report('REPLACE', latestRow, value) : await googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, value);
+        return;
+    } 
 
-    } else if (value.date.getTime() > latestTickerValue.date.getTime()) {
+    // Here we know that the new value is for a later date than the latest value in the sheet
+    // getTime compares milliseconds, if this was same day but a later time, it would be caught by 
+    // the previous condition
 
-        // In this brach we know that the new value is for a later date than the latest value in the sheet
-        // getTime compares milliseconds, if this was same day but a later time, it would be caught by 
-        // the previous condition
+    if (latestTickerValue.date.getDate() == 1) {
 
-        if (latestTickerValue.date.getDate() == 1) {
+        // Keep beginning of month value, append new value with actual date
 
-            // Keep beginning of month value, append new value with actual date
+        logger.debug('Latest value is beginning of the month. Preserving it and appending new value', { ticker: config.ticker });
+        dryRun ? report('APPEND', null, value) : await googleSheetsClient.appendTickerValue(config.ticker, value);
+        return;
 
-            logger.debug('Appending new value', { ticker: config.ticker });
-            if (dryRun) { report('APPEND', null, value); return; }
-            googleSheetsClient.appendTickerValue(config.ticker, value);
+    } 
 
-        } else if (
-            value.date.getFullYear() == latestTickerValue.date.getFullYear() &&
-            value.date.getMonth() == latestTickerValue.date.getMonth()
-        ) {
+    if (
+        value.date.getFullYear() == latestTickerValue.date.getFullYear() &&
+        value.date.getMonth() == latestTickerValue.date.getMonth()
+    ) {
 
-            // Same month but new value with later date, replace latest value
+        // Same month but new value with later date, replace latest value
 
-            logger.debug('Replacing latest value', { ticker: config.ticker });
-            if (dryRun) { report('REPLACE', latestRow, value); return; }
-            googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, value);
+        logger.debug('Replacing latest value', { ticker: config.ticker });
+        dryRun ? report('REPLACE', latestRow, value) : await googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, value);
+        return;
 
-        } else {
-
-            // If we are here, it means that the new value is for a new month compared to the latest value in the sheet
-
-            if (value.date.getDate() > 1) {
-
-                // We are in a new month, we don't have beginning of the month value in the sheet
-                // we roll over whatever was the latest value to the first day of the new month
-
-                const rolloverValue: TickerValue = {
-                    value: latestTickerValue.value,
-                    date: new Date(latestTickerValue.date.getFullYear(), latestTickerValue.date.getMonth() + 1, 1)
-                };
-                logger.debug('Rolling new value', { ticker: config.ticker });
-                if (dryRun) {
-                    report('REPLACE', latestRow, rolloverValue);
-                } else {
-                    googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, rolloverValue);
-                }
-            }
-            logger.debug('Appending new value', { ticker: config.ticker });
-            if (dryRun) { report('APPEND', null, value); return; }
-            googleSheetsClient.appendTickerValue(config.ticker, value);
-        }
-    } else {
-        logger.debug('New value older than latest value, skipping', { ticker: config.ticker });
     }
+
+    // If we are here, it means that the new value is for a new month compared to the latest value in the sheet
+
+    logger.debug('New value is a new month, checking what to do', { ticker: config.ticker });
+
+    if (value.date.getDate() == 1) {
+        logger.debug('Replacing latest value', { ticker: config.ticker });
+        dryRun ? report('REPLACE', latestRow, value) : await googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, value);
+        return;
+    }
+
+    // We are in a new month, we don't have beginning of the month value in the sheet
+    // we roll over whatever was the latest value to the first day of the new month
+
+    const rolloverValue: TickerValue = {
+        value: latestTickerValue.value,
+        date: new Date(latestTickerValue.date.getFullYear(), latestTickerValue.date.getMonth() + 1, 1)
+    };
+    logger.debug('Rolling latest value', { ticker: config.ticker });
+    dryRun ? report('REPLACE', latestRow, rolloverValue) : await googleSheetsClient.replaceTickerValue(config.ticker, tickerValues.length - 1, rolloverValue);
+
+    logger.debug('Appending new value', { ticker: config.ticker });
+    dryRun ? report('APPEND', null, value) : await googleSheetsClient.appendTickerValue(config.ticker, value);
+    return;
 };
 
 export const retrieveAndUpdateValues = async (

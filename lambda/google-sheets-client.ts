@@ -21,12 +21,15 @@ function serialToDate(serialDate: number): Date {
     // const millisecondsPerDay = 24 * 60 * 60 * 1000;
     // const epoch = new Date(1899, 11, 30); // December 30, 1899
     // return new Date(epoch.getTime() + serialDate * millisecondsPerDay);
-    return new Date(1899, 11, 30 + serialDate)
+    const date = new Date(1899, 11, 30 + serialDate)
+    return date;
 }
 
 function dateToSerial(date: Date): number {
     // Starting from serial date of 1/1/2000 (36526), because using 12/30/1899 was creating discrepancies
-    return 36526 + Math.floor((date.getTime() - new Date(2000, 0, 1).getTime()) / (24 * 60 * 60 * 1000));
+    // console.debug(`Timezone offset: ${date.getTimezoneOffset()} minutes`);
+
+    return 36526 + Math.floor((date.getTime() - new Date(2000, 0, 1).getTime() - date.getTimezoneOffset() * 60 * 1000) / (24 * 60 * 60 * 1000));
 }
 
 
@@ -74,7 +77,7 @@ export class GoogleSheetsClient {
 
     public async appendTickerValue(ticker: string, value: TickerValue): Promise<void> {
         const serialDate = dateToSerial(value.date);
-        // console.debug(`Appending value for ${ticker} with ${value.value} on ${value.date}, serial ${serialDate}`);
+        //console.log(`Appending value for ${ticker} with ${value.value} on ${value.date}, serial ${serialDate}`);
 
         await this.sheets.spreadsheets.values.append({
             spreadsheetId: this.spreadSheetId,

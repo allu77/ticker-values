@@ -59,7 +59,9 @@ The orchestrator maintains one data point per month (beginning-of-month), plus t
 - **Same date** → replace in-place
 - **Same month, later date** → replace latest row
 - **New month, existing entry was day 1** → append new row
-- **New month, existing entry was NOT day 1** → roll the previous entry's value forward to the 1st of the new month (replace), then append the actual new value
+- **New month, existing entry was NOT day 1, new value is day 1** → replace latest row
+- **New month, existing entry was NOT day 1, new value is after day 1** → roll the previous entry's value forward to the 1st of the new month (replace), then append the actual new value
+- **Older than latest row** → skip
 
 ### Alerting logic (`alerting-handler.ts`)
 
