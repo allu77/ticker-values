@@ -244,17 +244,17 @@ describe('updateValue: new month, rollover then append', () => {
 
 // ---------------------------------------------------------------------------
 // updateValue — branch 5: new month, previous NOT day 1, incoming IS day 1
-//              → append only (no rollover needed)
+//              → replace the latest entry (no rollover needed)
 // ---------------------------------------------------------------------------
 
 describe('updateValue: new month starts on day 1, no rollover', () => {
-    it('appends without rolling over when the incoming date is the 1st', async () => {
+    it('replaces the latest entry without appending when the incoming date is the 1st', async () => {
         const existing = new Date(2026, 4, 15); // May 15
         const incoming = new Date(2026, 5, 1);  // Jun 1
         await run({ date: incoming, value: 110 }, [{ date: existing, value: 100 }]);
 
-        expect(mockAppendTickerValue).toHaveBeenCalledWith(TICKER, { date: incoming, value: 110 });
-        expect(mockReplaceTickerValue).not.toHaveBeenCalled();
+        expect(mockReplaceTickerValue).toHaveBeenCalledWith(TICKER, 0, { date: incoming, value: 110 });
+        expect(mockAppendTickerValue).not.toHaveBeenCalled();
     });
 });
 
