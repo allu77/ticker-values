@@ -38,7 +38,7 @@ export class TickerValuesStack extends cdk.Stack {
       entry: 'lambda/ticker-handler.ts',
       description: 'Fetches ticker list from Google Sheets, retrieves latest values and updates the sheet back',
       handler: 'handler',
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       timeout: cdk.Duration.minutes(15),
       memorySize: 512,
       environment: {
@@ -134,7 +134,7 @@ export class TickerValuesStack extends cdk.Stack {
       description: 'Triggered by CloudWatch Alarm; queries Logs Insights to identify consistently-failing tickers and sends alert email',
       logGroup: alertingFunctionLogGroup,
       handler: 'handler',
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_26_X,
       timeout: cdk.Duration.minutes(2),
       environment: {
         LOG_GROUP_NAME: tickerFunctionLogGroup.logGroupName,
